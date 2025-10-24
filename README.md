@@ -52,3 +52,12 @@ python app/manage.py populate
 
 - `POST /api/user/signup` registers a user (requires `first_name`, `phone_number`, `password`) and returns JWT access/refresh tokens.
 - `POST /api/user/login` returns tokens for existing users; if the phone number is unseen it auto-creates the account (requires `first_name`) and responds with `201 Created`.
+
+## Directory & Interaction APIs
+
+- `POST /api/contact` adds a contact for the authenticated user, normalising phone numbers and preventing duplicates per owner.
+- `POST /api/spam` reports a phone number as spam and now records a `UserInteraction` entry for analytics.
+- `POST /api/interactions` logs calls/messages/spam events; supply either `receiver_user_id` or `phone_number`.
+- `GET /api/interactions/recent` paginates recent activity for the caller, combining incoming and outgoing events.
+- `GET /api/interactions/top-contacts` ranks counterparties by interaction volume, optionally limited with `limit`.
+- `GET /api/interactions/spam-stats` aggregates spam reports with optional `from`/`to` ISO datetime filters and phone scoping.

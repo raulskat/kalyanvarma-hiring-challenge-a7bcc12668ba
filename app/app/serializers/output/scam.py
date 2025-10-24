@@ -18,4 +18,6 @@ class ScamRecordOutputSerializer(serializers.ModelSerializer):
         )
 
     def get_spammed_by_count(self, obj: ScamRecord):
+        if hasattr(obj, "spammed_by_count"):
+            return obj.spammed_by_count
         return ScamRecord.objects.filter(phone_number=obj.phone_number).count()

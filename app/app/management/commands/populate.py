@@ -4,6 +4,7 @@ from faker import Faker
 from app.models.contact import Contact
 from app.models.scam import ScamRecord
 from app.models.user import User
+from app.utils.phone import normalize_phone_number
 
 fake = Faker()
 
@@ -15,7 +16,7 @@ class Command(BaseCommand):
     def create_sample_user(self):
         first_name = fake.first_name()
         last_name = fake.last_name()
-        phone_number = fake.phone_number()[:10]
+        phone_number = normalize_phone_number(fake.msisdn())
         password = fake.password()
         email = fake.email() if random.choice([True, False]) else None
         user = User.objects.create(
@@ -30,7 +31,7 @@ class Command(BaseCommand):
     def create_sample_contact(self, user):
         first_name = fake.first_name()
         last_name = fake.last_name()
-        phone_number = fake.phone_number()[:10]
+        phone_number = normalize_phone_number(fake.msisdn())
         contact = Contact.objects.create(
             first_name=first_name,
             last_name=last_name,
@@ -64,8 +65,7 @@ class Command(BaseCommand):
         for user in users:
             num_spam = random.randint(0, max_spam_per_user)
             for _ in range(num_spam):
-                phone_number = fake.phone_number()[:10]
+                phone_number = normalize_phone_number(fake.msisdn())
                 self.create_sample_spam(phone_number, user)
 
         print('Database populated with sample data')
-

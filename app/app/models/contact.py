@@ -1,6 +1,7 @@
 from app.models import TimeStampModelMixin
 from django.db import models
 import uuid
+from app.utils.phone import normalize_phone_number
 
 class Contact(TimeStampModelMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -13,6 +14,11 @@ class Contact(TimeStampModelMixin):
     def get_full_name(self):
         full_name = "%s %s" % (self.first_name, self.last_name)
         return full_name.strip()
+
+    def save(self, *args, **kwargs):
+        if self.phone_number:
+            self.phone_number = normalize_phone_number(self.phone_number)
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [
