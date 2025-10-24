@@ -6,7 +6,7 @@ from app.api.router.contact import urlpatterns as contactAPI
 from app.api.router.interaction import urlpatterns as interactionAPI
 
 
-api_urls = [
+urlpatterns = [
     *userAPI,
     *scamAPI,
     *searchAPI,

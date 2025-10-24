@@ -61,3 +61,12 @@ python app/manage.py populate
 - `GET /api/interactions/recent` paginates recent activity for the caller, combining incoming and outgoing events.
 - `GET /api/interactions/top-contacts` ranks counterparties by interaction volume, optionally limited with `limit`.
 - `GET /api/interactions/spam-stats` aggregates spam reports with optional `from`/`to` ISO datetime filters and phone scoping.
+
+## Dashboard
+
+- Sign in via `/accounts/login/` using your phone number and password before opening the dashboard.
+- Visit `http://localhost:${SERVER_PORT:-8000}/dashboard/` (or simply `/`) once the dev server is running.
+- Use the **Refresh Insights** button to pull analytics; the page securely issues a fresh JWT for your session automatically.
+- Use the **API Toolkit** section to copy pre-filled cURL commands for contacts, spam reports, search, and interactions.
+- Submit contacts, spam reports, searches, and interaction logs directly from the dashboard without leaving the browser.
+- Data cards, charts, and the live feed update together so you can spot interaction spikes quickly.

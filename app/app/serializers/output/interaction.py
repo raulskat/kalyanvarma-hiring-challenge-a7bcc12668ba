@@ -41,6 +41,7 @@ class TopContactSerializer(serializers.Serializer):
     interaction_count = serializers.IntegerField()
     counterparty_user_id = serializers.UUIDField(allow_null=True, required=False)
     counterparty_name = serializers.CharField(allow_null=True, required=False)
+    last_interaction_at = serializers.DateTimeField(required=False, allow_null=True)
 
 
 class SpamStatisticSerializer(serializers.Serializer):

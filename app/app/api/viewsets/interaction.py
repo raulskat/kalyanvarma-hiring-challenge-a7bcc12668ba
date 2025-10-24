@@ -111,6 +111,7 @@ class TopContactsView(APIView):
             counterpart_user = User.objects.filter(phone_number=phone_number).first()
             counterpart_name = None
             counterpart_user_id = None
+            last_interaction_at = row.get("last_interaction_at")
 
             if counterpart_user:
                 counterpart_name = counterpart_user.get_full_name()
@@ -128,6 +129,7 @@ class TopContactsView(APIView):
                     "interaction_count": row["interaction_count"],
                     "counterparty_user_id": counterpart_user_id,
                     "counterparty_name": counterpart_name,
+                    "last_interaction_at": last_interaction_at,
                 }
             )
 
