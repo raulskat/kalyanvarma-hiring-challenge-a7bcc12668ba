@@ -1,13 +1,6 @@
 from rest_framework import serializers
 from app.models.user import User
-
-
-def normalize_phone_number(raw: str) -> str:
-    """Normalise incoming phone numbers to a 10 digit canonical string."""
-    digits = "".join(filter(str.isdigit, raw or ""))
-    if len(digits) != 10:
-        raise serializers.ValidationError("Phone number must contain exactly 10 digits.")
-    return digits
+from app.utils.phone import normalize_phone_number as normalise_phone_core
 
 
 class CreateUserInputSerializer(serializers.Serializer):
@@ -25,7 +18,10 @@ class CreateUserInputSerializer(serializers.Serializer):
         return value
 
     def validate_phone_number(self, value):
-        normalized = normalize_phone_number(value)
+        try:
+            normalized = normalise_phone_core(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
         if User.objects.filter(phone_number=normalized).exists():
             raise serializers.ValidationError("A user with this phone number already exists.")
         return normalized
@@ -43,7 +39,10 @@ class LoginUserInputSerializer(serializers.Serializer):
         self.existing_user = None
 
     def validate_phone_number(self, value):
-        return normalize_phone_number(value)
+        try:
+            return normalise_phone_core(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
 
     def validate_email(self, value):
         return value or None

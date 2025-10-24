@@ -2,6 +2,7 @@ from django.db import models
 from app.mixins import TimeStampModelMixin
 import uuid
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from app.utils.phone import normalize_phone_number as normalise_phone_core
 
 
 class CustomUserManager(BaseUserManager):
@@ -10,10 +11,10 @@ class CustomUserManager(BaseUserManager):
     def _normalize_phone(self, phone_number: str) -> str:
         if phone_number is None:
             raise ValueError("A phone number must be provided.")
-        digits = "".join(filter(str.isdigit, phone_number))
-        if len(digits) != 10:
-            raise ValueError("Phone number must contain exactly 10 digits.")
-        return digits
+        try:
+            return normalise_phone_core(phone_number)
+        except ValueError as exc:
+            raise ValueError(str(exc))
 
     def _create_user(self, phone_number: str, password: str | None, **extra_fields):
         if not phone_number:
