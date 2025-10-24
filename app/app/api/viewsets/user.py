@@ -19,8 +19,16 @@ class CreateUser(APIView):
         input_serializer = self.input_serializer_class(data=request.data)
         input_serializer.is_valid(raise_exception=True)
 
+        payload = input_serializer.validated_data.copy()
+        password = payload.pop('password')
+        payload['last_name'] = payload.get('last_name') or ''
+        payload['email'] = payload.get('email')
+
         with transaction.atomic():
-            user = User.objects.create(**input_serializer.validated_data)
+            user = User.objects.create_user(
+                password=password,
+                **payload
+            )
             refresh = RefreshToken.for_user(user)
             access_token = str(refresh.access_token)
             refresh_token = str(refresh)
@@ -45,20 +53,29 @@ class LoginUser(APIView):
         input_serializer = self.input_serializer_class(data=request.data)
         input_serializer.is_valid(raise_exception=True)
         with transaction.atomic():
-            user = User.objects.get(phone_number=input_serializer.validated_data['phone_number'])
-            if not user.check_password(input_serializer.validated_data['password']):
-                return Response(
-                    {
-                        'error': 'Invalid password.'
-                    },
-                    status=status.HTTP_400_BAD_REQUEST
+            validated_data = input_serializer.validated_data
+            user = input_serializer.existing_user
+            created = False
+
+            if not user:
+                # Auto-provision an account on first login with a new phone number.
+                created = True
+                user = User.objects.create_user(
+                    phone_number=validated_data['phone_number'],
+                    password=validated_data['password'],
+                    first_name=validated_data['first_name'],
+                    last_name=validated_data.get('last_name') or '',
+                    email=validated_data.get('email'),
                 )
+            elif validated_data.get('email') and validated_data.get('email') != user.email:
+                user.email = validated_data['email']
+                user.save(update_fields=['email'])
 
             refresh = RefreshToken.for_user(user)
             access_token = str(refresh.access_token)
             refresh_token = str(refresh)
             user.last_login = timezone.now()
-            user.save()
+            user.save(update_fields=['last_login'])
             
             output_serializer = self.output_serializer_class(user)
             return Response(
@@ -67,5 +84,5 @@ class LoginUser(APIView):
                     'access_token': access_token,
                     'refresh_token': refresh_token
                 }, 
-                status=status.HTTP_200_OK
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
             )

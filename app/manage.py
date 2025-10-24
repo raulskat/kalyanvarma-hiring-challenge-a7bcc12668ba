@@ -7,6 +7,15 @@ import sys
 def main():
     """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'app.settings')
+    server_port = os.environ.get('SERVER_PORT')
+    if (
+        server_port
+        and len(sys.argv) >= 2
+        and sys.argv[1] == 'runserver'
+        and not any(arg and not arg.startswith('-') for arg in sys.argv[2:])
+    ):
+        # Allow configuring `runserver` port via .env while still respecting explicit CLI args.
+        sys.argv.append(server_port)
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:

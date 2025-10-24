@@ -40,9 +40,15 @@ python app/manage.py runserver
 
 The django app will run on http://localhost:8000
 
+To change the port, set `SERVER_PORT` in `.env` before starting the server.
+
 [Optional] Populate Database with test data
 
 ```shell
 python app/manage.py populate
 ```
 
+## Auth API quick reference
+
+- `POST /api/user/signup` registers a user (requires `first_name`, `phone_number`, `password`) and returns JWT access/refresh tokens.
+- `POST /api/user/login` returns tokens for existing users; if the phone number is unseen it auto-creates the account (requires `first_name`) and responds with `201 Created`.
