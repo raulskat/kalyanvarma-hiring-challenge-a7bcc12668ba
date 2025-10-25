@@ -1,30 +1,17 @@
 from rest_framework import serializers
 from app.models.user import User
-from app.models.contact import Contact
 from app.models.scam import ScamRecord
 
+
 class SearchOutputSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    name = serializers.SerializerMethodField()
-    is_registered = serializers.SerializerMethodField()
-    spammed_by_count = serializers.SerializerMethodField()
+    id = serializers.UUIDField()
+    entity_type = serializers.ChoiceField(choices=('user', 'contact'))
+    name = serializers.CharField()
     phone_number = serializers.CharField()
+    is_registered = serializers.BooleanField()
+    spammed_by_count = serializers.IntegerField()
+    match_score = serializers.IntegerField()
 
-    def get_name(self, obj):
-        if isinstance(obj, User) or isinstance(obj, Contact):
-            return obj.get_full_name()
-
-    def get_is_registered(self, obj):
-        return isinstance(obj, User)
-
-    def get_spammed_by_count(self, obj):
-        if isinstance(obj, User) or isinstance(obj, Contact):
-            phone_number = obj.phone_number
-        else:
-            return 0
-        
-        return ScamRecord.objects.filter(phone_number=phone_number).count()
-    
 
 class SearchDetailsUserOutputSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
@@ -33,17 +20,25 @@ class SearchDetailsUserOutputSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            'id', 
-            'first_name', 
-            'last_name', 
-            'full_name', 
+            'id',
+            'first_name',
+            'last_name',
+            'full_name',
             'spammed_by_count',
-            'email', 
-            'phone_number', 
+            'email',
+            'phone_number',
         )
 
     def get_spammed_by_count(self, obj: User):
+        if hasattr(obj, "spammed_by_count"):
+            return obj.spammed_by_count
         return ScamRecord.objects.filter(phone_number=obj.phone_number).count()
 
     def get_full_name(self, obj: User):
         return obj.get_full_name()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context.get('include_email', False):
+            data['email'] = None
+        return data

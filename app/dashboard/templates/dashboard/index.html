@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Signal Studio &mdash; Interaction Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f7f4f1;
+            --surface: #ffffff;
+            --ink: #1f2933;
+            --muted: #667085;
+            --border: #e3ddd4;
+            --accent: #2f6bff;
+            --accent-soft: #eef3ff;
+            --accent-ink: #1d4ed8;
+            --danger: #c2410c;
+            --success: #166534;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: "Inter", sans-serif;
+            line-height: 1.6;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .top-bar {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .top-bar nav {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 16px 28px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand {
+            font-weight: 600;
+            font-size: 18px;
+            letter-spacing: 0.02em;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-pill {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 12px;
+            letter-spacing: 0.06em;
+        }
+
+        .nav-links {
+            display: inline-flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .nav-links a {
+            font-size: 14px;
+            color: var(--muted);
+            padding: 6px 12px;
+            border-radius: 8px;
+            transition: background 200ms ease, color 200ms ease;
+        }
+
+        .nav-links a:hover {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .nav-user {
+            justify-self: end;
+            display: inline-flex;
+            gap: 12px;
+            align-items: center;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .button {
+            border: 1px solid transparent;
+            border-radius: 999px;
+            padding: 11px 20px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+        }
+
+        .button.primary {
+            background: var(--accent);
+            color: var(--surface);
+            box-shadow: 0 12px 24px rgba(47, 107, 255, 0.18);
+        }
+
+        .button.primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 16px 30px rgba(47, 107, 255, 0.22);
+        }
+
+        .button.ghost {
+            background: transparent;
+            color: var(--muted);
+            border-color: var(--border);
+        }
+
+        .button.ghost:hover {
+            color: var(--accent);
+            border-color: rgba(47, 107, 255, 0.35);
+        }
+
+        .shell {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 48px 28px 80px;
+            display: flex;
+            flex-direction: column;
+            gap: 56px;
+        }
+
+        .hero {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            padding: 40px;
+            display: grid;
+            gap: 28px;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+            position: relative;
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            top: 40px;
+            right: 40px;
+            width: 120px;
+            height: 120px;
+            border-radius: 30px;
+            background: radial-gradient(circle at top left, rgba(47, 107, 255, 0.18), transparent 70%);
+            z-index: 0;
+        }
+
+        .hero-copy {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            gap: 18px;
+        }
+
+        .eyebrow {
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: var(--accent-ink);
+        }
+
+        .hero-copy h1 {
+            margin: 0;
+            font-size: 40px;
+            letter-spacing: -0.02em;
+            line-height: 1.05;
+        }
+
+        .hero-copy p {
+            margin: 0;
+            max-width: 520px;
+            color: var(--muted);
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .hero-metrics {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            gap: 14px;
+        }
+
+        .metric-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+
+        .metric-card:nth-child(2) {
+            margin-left: 16px;
+        }
+
+        .metric-card h3 {
+            margin: 0;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .metric-card strong {
+            font-size: 32px;
+            font-weight: 600;
+            display: block;
+            margin-top: 6px;
+        }
+
+        .feature-grid {
+            display: grid;
+            gap: 24px;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        }
+
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            transition: border-color 200ms ease, box-shadow 200ms ease;
+        }
+
+        .feature-card:nth-child(2) {
+            margin-top: 18px;
+        }
+
+        .feature-card:nth-child(3) {
+            margin-top: -12px;
+        }
+
+        .feature-card:hover {
+            border-color: rgba(47, 107, 255, 0.35);
+            box-shadow: 0 12px 24px rgba(31, 41, 51, 0.08);
+        }
+
+        .feature-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(47, 107, 255, 0.12);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .feature-card h3 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .feature-card p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .testimonial {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            padding: 36px;
+            display: grid;
+            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+            gap: 24px;
+            align-items: center;
+        }
+
+        .testimonial blockquote {
+            margin: 0;
+            font-size: 20px;
+            line-height: 1.55;
+            color: var(--ink);
+        }
+
+        .testimonial cite {
+            display: block;
+            margin-top: 18px;
+            font-style: normal;
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 28px;
+            display: grid;
+            gap: 20px;
+        }
+
+        .panel h2 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 18px;
+            color: var(--muted);
+        }
+
+        .charts-grid {
+            display: grid;
+            gap: 18px;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 300px !important;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+        }
+
+        .table-wrapper {
+            margin-top: 8px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 520px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        th, td {
+            padding: 14px 18px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        td code {
+            font-size: 12px;
+            background: rgba(148,163,184,0.15);
+            padding: 4px 6px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+
+        .status-line {
+            font-size: 14px;
+            min-height: 22px;
+        }
+
+        .status-line[data-tone="info"] {
+            color: var(--muted);
+        }
+
+        .status-line[data-tone="success"] {
+            color: var(--success);
+        }
+
+        .status-line[data-tone="error"] {
+            color: var(--danger);
+        }
+
+        .status-line[data-tone="idle"] {
+            color: var(--muted);
+        }
+
+        .api-toolkit-grid {
+            display: grid;
+            gap: 18px;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        }
+
+        .card-slab {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card-slab pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .console {
+            background: #0f172a;
+            color: #f3f4f6;
+            border-radius: 16px;
+            padding: 18px;
+            font-size: 13px;
+            overflow-x: auto;
+            max-height: 240px;
+        }
+
+        dialog {
+            border: none;
+            border-radius: 24px;
+            padding: 0;
+            width: min(480px, 92vw);
+            background: var(--surface);
+            box-shadow: 0 40px 80px rgba(31,41,51,0.22);
+        }
+
+        dialog::backdrop {
+            background: rgba(15,23,42,0.45);
+        }
+
+        .modal-content {
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .modal-header button {
+            border: none;
+            background: rgba(47,107,255,0.12);
+            color: var(--accent);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .modal-grid {
+            display: grid;
+            gap: 14px;
+        }
+
+        .modal-grid label {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .modal-grid input,
+        .modal-grid select,
+        .modal-grid textarea {
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-family: inherit;
+            font-size: 14px;
+            color: var(--ink);
+            background: rgba(255,255,255,0.78);
+        }
+
+        .modal-grid textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .modal-actions button {
+            border: none;
+            border-radius: 999px;
+            padding: 10px 18px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .modal-actions .secondary {
+            background: rgba(15,23,42,0.06);
+            color: var(--muted);
+        }
+
+        .modal-actions .primary {
+            background: var(--accent);
+            color: var(--surface);
+        }
+
+        .modal-results {
+            border-top: 1px solid var(--border);
+            margin-top: 12px;
+            padding-top: 16px;
+            display: grid;
+            gap: 12px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .modal-results .result-item {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            background: rgba(47, 107, 255, 0.08);
+            display: grid;
+            gap: 6px;
+        }
+
+        .modal-results .result-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: baseline;
+        }
+
+        .modal-results .result-name {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .modal-results .badge {
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            background: rgba(47,107,255,0.15);
+            color: var(--accent-ink);
+        }
+
+        .modal-results .result-meta {
+            font-size: 12px;
+            color: var(--muted);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .modal-results .result-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .cta {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            padding: 34px;
+            display: grid;
+            grid-template-columns: minmax(0,1.1fr) auto;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .cta p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        @media (max-width: 960px) {
+            .top-bar nav {
+                grid-template-columns: 1fr;
+                justify-items: flex-start;
+            }
+
+            .nav-links {
+                justify-content: flex-start;
+            }
+
+            .nav-user {
+                justify-self: flex-start;
+            }
+
+            .hero {
+                grid-template-columns: 1fr;
+            }
+
+            .metric-card:nth-child(2) {
+                margin-left: 0;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .shell {
+                padding: 32px 20px 60px;
+            }
+
+            .hero {
+                padding: 32px 24px;
+            }
+
+            canvas {
+                height: 260px !important;
+            }
+
+            table {
+                min-width: 420px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="top-bar">
+        <nav>
+            <a class="brand" href="#overview">
+                Signal Studio
+                <span class="brand-pill">LIVE</span>
+            </a>
+            <div class="nav-links">
+                <a href="#overview">Overview</a>
+                <a href="#analytics">Analytics</a>
+                <a href="#api-toolkit">Toolkit</a>
+                <a href="#feedback">Feedback</a>
+            </div>
+            <div class="nav-user">
+                <span>Hi, {{ user_display_name|escape }}</span>
+                <button class="button ghost" type="button" data-logout>Sign out</button>
+            </div>
+        </nav>
+    </header>
+    <main class="shell">
+        <section class="hero" id="overview">
+            <div class="hero-copy">
+                <p class="eyebrow">Network telemetry</p>
+                <h1>See your directory breathe in real time.</h1>
+                <p>Your contacts, reports, and searches now surface in a single stream of signal. Trigger fresh syncs, inspect anomalies, and keep your community trusted.</p>
+                <div class="hero-actions">
+                    <button class="button primary" id="refresh-btn" type="button">Refresh insights</button>
+                    <button class="button ghost" data-open-modal="search-modal" type="button">Quick search</button>
+                </div>
+            </div>
+            <div class="hero-metrics">
+                <div class="metric-card">
+                    <h3>Interactions in 24h</h3>
+                    <strong id="summary-total">0</strong>
+                    <p class="meta" id="summary-trend">Awaiting data&hellip;</p>
+                </div>
+                <div class="metric-card">
+                    <h3>Direction split</h3>
+                    <strong id="summary-direction">0 : 0</strong>
+                    <p class="meta">Outgoing vs incoming momentum</p>
+                </div>
+                <div class="metric-card">
+                    <h3>Unique counterparties</h3>
+                    <strong id="summary-unique">0</strong>
+                    <p class="meta">Conversations across your network</p>
+                </div>
+            </div>
+        </section>
+        <div id="message" class="status-line" data-tone="idle" aria-live="polite"></div>
+        <section class="feature-grid" aria-labelledby="features-title">
+            <article class="feature-card">
+                <div class="feature-icon">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="4" width="16" height="12" rx="3" stroke="var(--accent)" stroke-width="2"/>
+                        <path d="M5 8H15" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M5 12H11" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h3 id="features-title">Curated search</h3>
+                <p>Fuzzy name matching, phone normalisation, and deduped results help you surface people and potential spam quickly.</p>
+            </article>
+            <article class="feature-card">
+                <div class="feature-icon">
+                    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="11" cy="11" r="9" stroke="var(--accent)" stroke-width="2"/>
+                        <path d="M7 11.2l2.4 2.4L15 8" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3>Fraud signals</h3>
+                <p>Spam reports stream into your analytics in real time so teams can react before customers encounter unwanted calls.</p>
+            </article>
+            <article class="feature-card">
+                <div class="feature-icon">
+                    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 10L11 3l7 7v6a2 2 0 0 1-2 2h-3v-5h-4v5H6a2 2 0 0 1-2-2v-6Z" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3>First-class onboarding</h3>
+                <p>Sign up via phone numbers, auto-provision accounts, and log every interaction from the same crafted workspace.</p>
+            </article>
+        </section>
+        <section class="testimonial" id="feedback">
+            <div>
+                <h2>Why teams stay with Signal Studio</h2>
+                <p class="meta">"We replaced spreadsheets and fragmented dashboards with a single source of truth."</p>
+            </div>
+            <blockquote>
+                "The balance of clarity and depth is rare. Search works the way our operators think, spam alerts surface instantly, and stakeholders can self-serve through the toolkit. It feels designed, not assembled."
+                <cite>&mdash; Priya Desai, Trust &amp; Safety Lead</cite>
+            </blockquote>
+        </section>
+        <section class="panel" id="analytics">
+            <h2>Signals &amp; charts</h2>
+            <div class="charts-grid">
+                <div>
+                    <h3>Top contacts</h3>
+                    <canvas id="top-contacts-chart"></canvas>
+                </div>
+                <div>
+                    <h3>Spam activity</h3>
+                    <canvas id="spam-chart"></canvas>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table aria-live="polite">
+                    <thead>
+                        <tr>
+                            <th scope="col">Phone number</th>
+                            <th scope="col">Touches</th>
+                            <th scope="col">Counterparty</th>
+                            <th scope="col">Last seen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="top-contact-table">
+                        <tr><td colspan="4" class="meta">Loading top contacts&hellip;</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="panel" aria-live="polite">
+            <h2>Recent interaction feed</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">When</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Direction</th>
+                            <th scope="col">Counterparty</th>
+                            <th scope="col">Metadata</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-feed">
+                        <tr><td colspan="5" class="meta">Waiting for data&hellip;</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="panel" id="api-toolkit">
+            <h2>API toolkit</h2>
+            <p class="meta">Copy curated cURL commands or launch designer-grade forms to test each endpoint with live JWTs.</p>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Endpoint</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>POST {{ api_endpoints.contact_create }}</code></td>
+                            <td>Create a new contact in your directory.</td>
+                            <td><button class="button ghost api-copy" data-endpoint="post-contact" type="button">Copy cURL</button></td>
+                        </tr>
+                        <tr>
+                            <td><code>POST {{ api_endpoints.spam_create }}</code></td>
+                            <td>Report a phone number as spam.</td>
+                            <td><button class="button ghost api-copy" data-endpoint="post-spam" type="button">Copy cURL</button></td>
+                        </tr>
+                        <tr>
+                            <td><code>GET {{ api_endpoints.search }}?q=anita</code></td>
+                            <td>Search the directory by name or phone.</td>
+                            <td><button class="button ghost api-copy" data-endpoint="get-search" type="button">Copy cURL</button></td>
+                        </tr>
+                        <tr>
+                            <td><code>GET {{ api_endpoints.recent_interactions }}</code></td>
+                            <td>Retrieve the latest interactions.</td>
+                            <td><button class="button ghost api-copy" data-endpoint="get-recent" type="button">Copy cURL</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="api-toolkit-grid">
+                <article class="card-slab">
+                    <div>
+                        <h3>Create contact</h3>
+                        <p>Add a number without leaving the dashboard.</p>
+                    </div>
+                    <div class="feature-card-actions">
+                        <span class="meta">POST {{ api_endpoints.contact_create }}</span>
+                        <button class="button primary" type="button" data-open-modal="contact-modal">Launch</button>
+                    </div>
+                    <div class="console" id="contact-response"><pre>Awaiting submission&hellip;</pre></div>
+                </article>
+                <article class="card-slab">
+                    <div>
+                        <h3>Report spam</h3>
+                        <p>Flag suspicious calls and stream the signal instantly.</p>
+                    </div>
+                    <div class="feature-card-actions">
+                        <span class="meta">POST {{ api_endpoints.spam_create }}</span>
+                        <button class="button primary" type="button" data-open-modal="spam-modal">Launch</button>
+                    </div>
+                    <div class="console" id="spam-response"><pre>Awaiting submission&hellip;</pre></div>
+                </article>
+                <article class="card-slab">
+                    <div>
+                        <h3>Search directory</h3>
+                        <p>Fuzzy match names or exact numbers from here.</p>
+                    </div>
+                    <div class="feature-card-actions">
+                        <span class="meta">GET {{ api_endpoints.search }}</span>
+                        <button class="button primary" type="button" data-open-modal="search-modal">Launch</button>
+                    </div>
+                    <div class="console" id="search-response"><pre>Awaiting search&hellip;</pre></div>
+                </article>
+                <article class="card-slab">
+                    <div>
+                        <h3>Log interaction</h3>
+                        <p>Record calls, messages, or spam for reliable analytics.</p>
+                    </div>
+                    <div class="feature-card-actions">
+                        <span class="meta">POST {{ api_endpoints.interaction_log }}</span>
+                        <button class="button primary" type="button" data-open-modal="interaction-modal">Launch</button>
+                    </div>
+                    <div class="console" id="interaction-response"><pre>Awaiting submission&hellip;</pre></div>
+                </article>
+            </div>
+        </section>
+        <section class="cta">
+            <div>
+                <h2>Ready to scale your trust operations?</h2>
+                <p>Wire these endpoints into CI, add OTP verification, and deliver the interaction stream your team deserves.</p>
+            </div>
+            <button class="button primary" type="button" data-open-modal="contact-modal">Add your first contact</button>
+        </section>
+    </main>
+    <dialog id="contact-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>New contact</h3>
+                <button type="button" data-close-modal="contact-modal">Close</button>
+            </div>
+            <form id="contact-form" class="modal-grid" autocomplete="on">
+                <label>
+                    First name
+                    <input name="first_name" type="text" required placeholder="Anita">
+                </label>
+                <label>
+                    Last name
+                    <input name="last_name" type="text" placeholder="Verma">
+                </label>
+                <label>
+                    Phone number
+                    <input name="phone_number" type="tel" required placeholder="+91 77766 55443">
+                </label>
+                <label>
+                    Email (optional)
+                    <input name="email" type="email" placeholder="anita@example.com">
+                </label>
+            </form>
+            <div class="modal-actions">
+                <button class="secondary" type="button" data-close-modal="contact-modal">Cancel</button>
+                <button class="primary" type="submit" form="contact-form">Create</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="spam-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Report spam</h3>
+                <button type="button" data-close-modal="spam-modal">Close</button>
+            </div>
+            <form id="spam-form" class="modal-grid">
+                <label>
+                    Phone number
+                    <input name="phone_number" type="tel" required placeholder="+91 90080 07006">
+                </label>
+                <label>
+                    Description
+                    <textarea name="description" placeholder="Repeated insurance scam"></textarea>
+                </label>
+            </form>
+            <div class="modal-actions">
+                <button class="secondary" type="button" data-close-modal="spam-modal">Cancel</button>
+                <button class="primary" type="submit" form="spam-form">Submit</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="search-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Search directory</h3>
+                <button type="button" data-close-modal="search-modal">Close</button>
+            </div>
+            <form id="search-form" class="modal-grid">
+                <label>
+                    Query
+                    <input name="query" type="text" required placeholder="Search by name, phone, or country code">
+                </label>
+                <label>
+                    Include spam threshold
+                    <select name="include_spam">
+                        <option value="">Default</option>
+                        <option value="true">Include spam candidates</option>
+                        <option value="false">Only safe contacts</option>
+                    </select>
+                </label>
+            </form>
+            <div class="modal-results" id="search-results" aria-live="polite">
+                <p class="meta">Results appear here after you search.</p>
+            </div>
+            <div class="modal-actions">
+                <button class="secondary" type="button" data-close-modal="search-modal">Cancel</button>
+                <button class="primary" type="submit" form="search-form">Search</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="interaction-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Log interaction</h3>
+                <button type="button" data-close-modal="interaction-modal">Close</button>
+            </div>
+            <form id="interaction-form" class="modal-grid">
+                <label>
+                    Interaction type
+                    <select name="interaction_type" required>
+                        <option value="">Select type</option>
+                        <option value="call">Call</option>
+                        <option value="message">Message</option>
+                        <option value="spam">Spam</option>
+                    </select>
+                </label>
+                <label>
+                    Receiver user ID (optional)
+                    <input name="receiver_user_id" type="text" placeholder="UUID of existing user">
+                </label>
+                <label>
+                    Phone number
+                    <input name="phone_number" type="tel" placeholder="+91 90080 07006">
+                </label>
+                <label>
+                    Occurred at (optional)
+                    <input name="occurred_at" type="datetime-local">
+                </label>
+                <label>
+                    Metadata (JSON, optional)
+                    <textarea name="metadata" placeholder='{"duration_seconds": 120}'></textarea>
+                </label>
+            </form>
+            <div class="modal-actions">
+                <button class="secondary" type="button" data-close-modal="interaction-modal">Cancel</button>
+                <button class="primary" type="submit" form="interaction-form">Log</button>
+            </div>
+        </div>
+    </dialog>
+
+    {{ api_endpoints|json_script:"dashboard-config" }}
+    {{ user_display_name|json_script:"dashboard-user" }}
+
+    <script defer>
+        document.addEventListener('DOMContentLoaded', () => {
+            const config = JSON.parse(document.getElementById('dashboard-config').textContent);
+            const userDisplayName = JSON.parse(document.getElementById('dashboard-user').textContent);
+            const state = {
+                token: null,
+                tokenExpiry: 0,
+                charts: {
+                    topContacts: null,
+                    spam: null,
+                },
+            };
+
+            const messageEl = document.getElementById('message');
+            const refreshBtn = document.getElementById('refresh-btn');
+            const logoutBtn = document.querySelector('[data-logout]');
+            const contactConsole = document.querySelector('#contact-response pre');
+            const spamConsole = document.querySelector('#spam-response pre');
+            const searchConsole = document.querySelector('#search-response pre');
+            const interactionConsole = document.querySelector('#interaction-response pre');
+            const searchResults = document.getElementById('search-results');
+
+            function setMessage(text, tone = 'info') {
+                if (!messageEl) {
+                    return;
+                }
+                messageEl.dataset.tone = tone;
+                messageEl.textContent = text;
+            }
+
+            function formatDate(value) {
+                const date = new Date(value);
+                if (Number.isNaN(date.getTime())) {
+                    return '—';
+                }
+                return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+            }
+
+            function shortPhone(phone) {
+                if (!phone) {
+                    return '—';
+                }
+                return phone.replace(/\s+/g, '');
+            }
+
+            async function ensureToken() {
+                const now = Date.now();
+                if (state.token && now < state.tokenExpiry - 10_000) {
+                    return state.token;
+                }
+
+                const response = await fetch('/dashboard/token/', {
+                    headers: {
+                        Accept: 'application/json',
+                    },
+                    credentials: 'same-origin',
+                });
+
+                if (!response.ok) {
+                    throw new Error('Unable to fetch dashboard token. Please sign in again.');
+                }
+
+                const payload = await response.json();
+                const expires = Number(payload.expires_in_seconds || 0);
+                state.token = payload.access_token;
+                state.tokenExpiry = Date.now() + expires * 1000;
+                return state.token;
+            }
+
+            async function authedFetch(url, options = {}) {
+                const token = await ensureToken();
+                const headers = new Headers(options.headers || {});
+                if (!headers.has('Authorization')) {
+                    headers.set('Authorization', `Bearer ${token}`);
+                }
+                if (options.body && !headers.has('Content-Type')) {
+                    headers.set('Content-Type', 'application/json');
+                }
+                headers.set('Accept', 'application/json');
+
+                const response = await fetch(url, {
+                    ...options,
+                    headers,
+                });
+
+                if (response.status === 401) {
+                    state.token = null;
+                    throw new Error('Session expired. Refresh and try again.');
+                }
+
+                return response;
+            }
+
+            async function jsonFetch(url, options = {}) {
+                const response = await authedFetch(url, options);
+                const text_response = await response.text();
+                const hasBody = text_response != '';
+                let payload = null;
+                if (hasBody) {
+                    try {
+                        payload = JSON.parse(text_response);
+                    } catch (error) {
+                        throw new Error('Unexpected response format.');
+                    }
+                }
+                if (!response.ok) {
+                    const detail = payload?.detail || payload?.error || 'Request failed.';
+                    const failure = new Error(detail);
+                    failure.payload = payload;
+                    throw failure;
+                }
+                return payload;
+            }
+
+            function ensureCharts() {
+                if (!state.charts.topContacts) {
+                    const ctx = document.getElementById('top-contacts-chart');
+                    state.charts.topContacts = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: [],
+                            datasets: [
+                                {
+                                    label: 'Interactions',
+                                    data: [],
+                                    backgroundColor: 'rgba(47, 107, 255, 0.35)',
+                                    borderColor: 'rgba(47, 107, 255, 0.7)',
+                                    borderWidth: 1.5,
+                                },
+                            ],
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    ticks: { precision: 0 },
+                                    beginAtZero: true,
+                                },
+                            },
+                        },
+                    });
+                }
+
+                if (!state.charts.spam) {
+                    const ctx = document.getElementById('spam-chart');
+                    state.charts.spam = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: [],
+                            datasets: [
+                                {
+                                    label: 'Spam reports',
+                                    data: [],
+                                    borderColor: 'rgba(47, 107, 255, 0.65)',
+                                    backgroundColor: 'rgba(47, 107, 255, 0.18)',
+                                    tension: 0.35,
+                                    fill: true,
+                                },
+                            ],
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    ticks: { precision: 0 },
+                                    beginAtZero: true,
+                                },
+                            },
+                        },
+                    });
+                }
+            }
+
+            function updateSummaries(recentPayload) {
+                const items = Array.isArray(recentPayload?.results) ? recentPayload.results : [];
+                const now = Date.now();
+                const trailing = items.filter((item) => {
+                    const occurred = Date.parse(item.occurred_at);
+                    return !Number.isNaN(occurred) && occurred >= now - 86_400_000;
+                });
+
+                const total = trailing.length;
+                const outgoing = trailing.filter((item) => item.direction === 'outgoing').length;
+                const incoming = trailing.filter((item) => item.direction === 'incoming').length;
+                const uniqueCounterparties = new Set(trailing.map((item) => item.counterparty_phone_number)).size;
+
+                document.getElementById('summary-total').textContent = String(total);
+                document.getElementById('summary-direction').textContent = `${outgoing} : ${incoming}`;
+                document.getElementById('summary-unique').textContent = String(uniqueCounterparties);
+                document.getElementById('summary-trend').textContent = total
+                    ? 'Trailing 24h activity'
+                    : 'No interactions logged in the last 24h.';
+            }
+
+            function updateRecentFeed(recentPayload) {
+                const tbody = document.getElementById('recent-feed');
+                tbody.innerHTML = '';
+                const items = Array.isArray(recentPayload?.results) ? recentPayload.results : [];
+
+                if (!items.length) {
+                    const row = document.createElement('tr');
+                    const cell = document.createElement('td');
+                    cell.colSpan = 5;
+                    cell.className = 'meta';
+                    cell.textContent = 'No interactions captured yet. Log one from the toolkit.';
+                    row.appendChild(cell);
+                    tbody.appendChild(row);
+                    return;
+                }
+
+                items.forEach((item) => {
+                    const row = document.createElement('tr');
+                    const metadataString = JSON.stringify(item.metadata || {}, null, 2);
+                    row.innerHTML = `
+                        <td>${formatDate(item.occurred_at)}</td>
+                        <td>${item.interaction_type}</td>
+                        <td>${item.direction}</td>
+                        <td>${item.counterparty_name || shortPhone(item.counterparty_phone_number)}</td>
+                        <td><pre style="margin:0; font-size:12px;">${metadataString}</pre></td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            }
+
+            function updateTopContacts(topContacts) {
+                ensureCharts();
+
+                const entries = Array.isArray(topContacts) ? topContacts : [];
+                const tbody = document.getElementById('top-contact-table');
+                tbody.innerHTML = '';
+
+                if (!entries.length) {
+                    const row = document.createElement('tr');
+                    const cell = document.createElement('td');
+                    cell.colSpan = 4;
+                    cell.className = 'meta';
+                    cell.textContent = 'No top contacts yet. Create interactions to populate this table.';
+                    row.appendChild(cell);
+                    tbody.appendChild(row);
+                } else {
+                    entries.forEach((entry) => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${shortPhone(entry.phone_number)}</td>
+                            <td>${entry.interaction_count}</td>
+                            <td>${entry.counterparty_name || '—'}</td>
+                            <td>${entry.last_interaction_at ? formatDate(entry.last_interaction_at) : '—'}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+
+                const chart = state.charts.topContacts;
+                chart.data.labels = entries.map((entry) => shortPhone(entry.phone_number));
+                chart.data.datasets[0].data = entries.map((entry) => entry.interaction_count);
+                chart.update();
+            }
+
+            function updateSpamStats(spamStats) {
+                ensureCharts();
+                const entries = Array.isArray(spamStats) ? spamStats : [];
+                const chart = state.charts.spam;
+                chart.data.labels = entries.map((entry) => shortPhone(entry.phone_number));
+                chart.data.datasets[0].data = entries.map((entry) => entry.total_reports);
+                chart.update();
+            }
+
+            function renderSearchResults(payload) {
+                if (!searchResults) {
+                    return;
+                }
+
+                const results = Array.isArray(payload?.results)
+                    ? payload.results
+                    : Array.isArray(payload)
+                        ? payload
+                        : [];
+
+                searchResults.innerHTML = '';
+
+                if (!results.length) {
+                    searchResults.innerHTML = '<p class="meta">No matches found. Try refining your query.</p>';
+                    return;
+                }
+
+                results.forEach((item) => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'result-item';
+
+                    const header = document.createElement('div');
+                    header.className = 'result-header';
+
+                    const name = document.createElement('span');
+                    name.className = 'result-name';
+                    name.textContent = item.name || shortPhone(item.phone_number);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'badge';
+                    badge.textContent = item.is_registered ? 'Registered user' : 'Contact';
+
+                    header.append(name, badge);
+
+                    const meta = document.createElement('div');
+                    meta.className = 'result-meta';
+
+                    const phoneSpan = document.createElement('span');
+                    phoneSpan.textContent = `Phone: ${shortPhone(item.phone_number)}`;
+
+                    const spamSpan = document.createElement('span');
+                    spamSpan.textContent = `Spam reports: ${item.spammed_by_count ?? 0}`;
+
+                    const matchSpan = document.createElement('span');
+                    matchSpan.textContent = `Match score: ${item.match_score ?? '—'}`;
+
+                    meta.append(phoneSpan, spamSpan, matchSpan);
+
+                    wrapper.append(header, meta);
+                    searchResults.appendChild(wrapper);
+                });
+            }
+
+            async function refreshInsights() {
+                setMessage('Refreshing insights&hellip;', 'info');
+                try {
+                    ensureCharts();
+                    const [recent, topContacts, spamStats] = await Promise.all([
+                        jsonFetch(config.recent_interactions),
+                        jsonFetch(config.top_contacts),
+                        jsonFetch(config.spam_stats),
+                    ]);
+                    updateSummaries(recent);
+                    updateRecentFeed(recent);
+                    updateTopContacts(topContacts);
+                    updateSpamStats(spamStats);
+                    setMessage(`Insights refreshed for ${userDisplayName}.`, 'success');
+                } catch (error) {
+                    console.error(error);
+                    setMessage(error.message || 'Unable to refresh insights.', 'error');
+                }
+            }
+
+            function openModal(id) {
+                const dialog = document.getElementById(id);
+                if (dialog && typeof dialog.showModal === 'function') {
+                    dialog.showModal();
+                }
+                if (id === 'search-modal' && searchResults) {
+                    searchResults.innerHTML = '<p class="meta">Results appear here after you search.</p>';
+                }
+            }
+
+            function closeModal(id) {
+                const dialog = document.getElementById(id);
+                if (dialog && typeof dialog.close === 'function') {
+                    dialog.close();
+                }
+                if (id === 'search-modal' && searchResults) {
+                    searchResults.innerHTML = '<p class="meta">Results appear here after you search.</p>';
+                }
+            }
+
+            document.querySelectorAll('dialog').forEach((dialog) => {
+                dialog.addEventListener('cancel', (event) => {
+                    event.preventDefault();
+                    dialog.close();
+                });
+            });
+
+            document.querySelectorAll('[data-open-modal]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    const id = button.getAttribute('data-open-modal');
+                    const dialog = document.getElementById(id);
+                    if (dialog) {
+                        const form = dialog.querySelector('form');
+                        if (form) {
+                            form.reset();
+                        }
+                        openModal(id);
+                    }
+                });
+            });
+
+            document.querySelectorAll('[data-close-modal]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    const id = button.getAttribute('data-close-modal');
+                    const dialog = document.getElementById(id);
+                    if (dialog) {
+                        const form = dialog.querySelector('form');
+                        if (form) {
+                            form.reset();
+                        }
+                        closeModal(id);
+                    }
+                });
+            });
+
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', () => {
+                    window.location.href = '/accounts/logout/?next=/accounts/login/';
+                });
+            }
+
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', () => {
+                    refreshInsights();
+                });
+            }
+
+            async function submitContact(event) {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const payload = {
+                    first_name: form.first_name.value.trim(),
+                    last_name: form.last_name.value.trim() || null,
+                    phone_number: form.phone_number.value.trim(),
+                    email: form.email.value.trim() || null,
+                };
+
+                if (!payload.first_name || !payload.phone_number) {
+                    setMessage('First name and phone number are required.', 'error');
+                    return;
+                }
+
+                try {
+                    const data = await jsonFetch(config.contact_create, {
+                        method: 'POST',
+                        body: JSON.stringify(payload),
+                    });
+                    contactConsole.textContent = JSON.stringify(data, null, 2);
+                    setMessage('Contact created successfully.', 'success');
+                    closeModal('contact-modal');
+                    form.reset();
+                    refreshInsights();
+                } catch (error) {
+                    console.error(error);
+                    contactConsole.textContent = JSON.stringify(error.payload || { error: error.message }, null, 2);
+                    setMessage(error.message, 'error');
+                }
+            }
+
+            async function submitSpam(event) {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const payload = {
+                    phone_number: form.phone_number.value.trim(),
+                    description: form.description.value.trim() || undefined,
+                };
+
+                if (!payload.phone_number) {
+                    setMessage('Phone number is required to report spam.', 'error');
+                    return;
+                }
+
+                try {
+                    const data = await jsonFetch(config.spam_create, {
+                        method: 'POST',
+                        body: JSON.stringify(payload),
+                    });
+                    spamConsole.textContent = JSON.stringify(data, null, 2);
+                    setMessage('Spam report submitted.', 'success');
+                    closeModal('spam-modal');
+                    form.reset();
+                    refreshInsights();
+                } catch (error) {
+                    console.error(error);
+                    spamConsole.textContent = JSON.stringify(error.payload || { error: error.message }, null, 2);
+                    setMessage(error.message, 'error');
+                }
+            }
+
+            async function submitSearch(event) {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const query = form.query.value.trim();
+                if (!query) {
+                    setMessage('Enter a query to search.', 'error');
+                    return;
+                }
+
+                const params = new URLSearchParams({ q: query });
+                if (form.include_spam.value) {
+                    params.set('include_spam', form.include_spam.value);
+                }
+
+                try {
+                    const data = await jsonFetch(`${config.search}?${params.toString()}`);
+                    searchConsole.textContent = JSON.stringify(data, null, 2);
+                    setMessage(`Search returned ${data?.count ?? 0} result(s).`, 'success');
+                    renderSearchResults(data);
+                } catch (error) {
+                    console.error(error);
+                    searchConsole.textContent = JSON.stringify(error.payload || { error: error.message }, null, 2);
+                    setMessage(error.message, 'error');
+                    if (searchResults) {
+                        const errorLine = document.createElement('p');
+                        errorLine.className = 'meta';
+                        errorLine.textContent = error.message || 'Unable to fetch search results.';
+                        searchResults.innerHTML = '';
+                        searchResults.appendChild(errorLine);
+                    }
+                }
+            }
+
+            async function submitInteraction(event) {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const metadataRaw = form.metadata.value.trim();
+                let metadata = {};
+                if (metadataRaw) {
+                    try {
+                        metadata = JSON.parse(metadataRaw);
+                    } catch (error) {
+                        setMessage('Metadata must be valid JSON.', 'error');
+                        return;
+                    }
+                }
+
+                const payload = {
+                    interaction_type: form.interaction_type.value,
+                    receiver_user_id: form.receiver_user_id.value.trim() || undefined,
+                    phone_number: form.phone_number.value.trim() || undefined,
+                    metadata,
+                };
+
+                const occurredAtRaw = form.occurred_at.value;
+                if (occurredAtRaw) {
+                    const iso = new Date(occurredAtRaw);
+                    if (Number.isNaN(iso.getTime())) {
+                        setMessage('Occurred at must be a valid date/time.', 'error');
+                        return;
+                    }
+                    payload.occurred_at = iso.toISOString();
+                }
+
+                if (!payload.interaction_type) {
+                    setMessage('Choose an interaction type.', 'error');
+                    return;
+                }
+                if (!payload.receiver_user_id && !payload.phone_number) {
+                    setMessage('Provide either a receiver user ID or a phone number.', 'error');
+                    return;
+                }
+
+                try {
+                    const data = await jsonFetch(config.interaction_log, {
+                        method: 'POST',
+                        body: JSON.stringify(payload),
+                    });
+                    interactionConsole.textContent = JSON.stringify(data, null, 2);
+                    setMessage('Interaction logged.', 'success');
+                    closeModal('interaction-modal');
+                    form.reset();
+                    refreshInsights();
+                } catch (error) {
+                    console.error(error);
+                    interactionConsole.textContent = JSON.stringify(error.payload || { error: error.message }, null, 2);
+                    setMessage(error.message, 'error');
+                }
+            }
+
+            document.getElementById('contact-form').addEventListener('submit', submitContact);
+            document.getElementById('spam-form').addEventListener('submit', submitSpam);
+            document.getElementById('search-form').addEventListener('submit', submitSearch);
+            document.getElementById('interaction-form').addEventListener('submit', submitInteraction);
+
+            const curlTemplates = {
+                'post-contact': (token) => [
+                    `curl -X POST "${window.location.origin}${config.contact_create}" \\`,
+                    `  -H "Content-Type: application/json" \\`,
+                    `  -H "Authorization: Bearer ${token}" \\`,
+                    `  -d '{`,
+                    `        "first_name": "Anita",`,
+                    `        "last_name": "Verma",`,
+                    `        "phone_number": "+91 7776655443",`,
+                    `        "email": "anita@example.com"`,
+                    `      }'`,
+                ].join('\n'),
+                'post-spam': (token) => [
+                    `curl -X POST "${window.location.origin}${config.spam_create}" \\`,
+                    `  -H "Content-Type: application/json" \\`,
+                    `  -H "Authorization: Bearer ${token}" \\`,
+                    `  -d '{`,
+                    `        "phone_number": "9008007006",`,
+                    `        "description": "Repeated insurance scam"`,
+                    `      }'`,
+                ].join('\n'),
+                'get-search': (token) => [
+                    `curl "${window.location.origin}${config.search}?q=anita" \\`,
+                    `  -H "Authorization: Bearer ${token}"`,
+                ].join('\n'),
+                'get-recent': (token) => [
+                    `curl "${window.location.origin}${config.recent_interactions}" \\`,
+                    `  -H "Authorization: Bearer ${token}"`,
+                ].join('\n'),
+            };
+
+            document.querySelectorAll('.api-copy').forEach((button) => {
+                button.addEventListener('click', async () => {
+                    const key = button.getAttribute('data-endpoint');
+                    const template = curlTemplates[key];
+                    if (!template) {
+                        return;
+                    }
+                    try {
+                        const token = await ensureToken();
+                        const snippet = template(token);
+                        await navigator.clipboard.writeText(snippet);
+                        setMessage('cURL command copied to clipboard.', 'success');
+                    } catch (error) {
+                        console.error(error);
+                        setMessage('Could not copy cURL command. Check clipboard permissions.', 'error');
+                    }
+                });
+            });
+
+            refreshInsights();
+        });
+    </script>
+</body>
+</html>
