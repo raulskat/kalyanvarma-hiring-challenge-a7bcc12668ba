@@ -536,6 +536,61 @@
             color: var(--surface);
         }
 
+        .modal-results {
+            border-top: 1px solid var(--border);
+            margin-top: 12px;
+            padding-top: 16px;
+            display: grid;
+            gap: 12px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .modal-results .result-item {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            background: rgba(47, 107, 255, 0.08);
+            display: grid;
+            gap: 6px;
+        }
+
+        .modal-results .result-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: baseline;
+        }
+
+        .modal-results .result-name {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .modal-results .badge {
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            background: rgba(47,107,255,0.15);
+            color: var(--accent-ink);
+        }
+
+        .modal-results .result-meta {
+            font-size: 12px;
+            color: var(--muted);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .modal-results .result-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
         .cta {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -897,6 +952,9 @@
                     </select>
                 </label>
             </form>
+            <div class="modal-results" id="search-results" aria-live="polite">
+                <p class="meta">Results appear here after you search.</p>
+            </div>
             <div class="modal-actions">
                 <button class="secondary" type="button" data-close-modal="search-modal">Cancel</button>
                 <button class="primary" type="submit" form="search-form">Search</button>
@@ -967,6 +1025,7 @@
             const spamConsole = document.querySelector('#spam-response pre');
             const searchConsole = document.querySelector('#search-response pre');
             const interactionConsole = document.querySelector('#interaction-response pre');
+            const searchResults = document.getElementById('search-results');
 
             function setMessage(text, tone = 'info') {
                 if (!messageEl) {
@@ -1213,6 +1272,60 @@
                 chart.update();
             }
 
+            function renderSearchResults(payload) {
+                if (!searchResults) {
+                    return;
+                }
+
+                const results = Array.isArray(payload?.results)
+                    ? payload.results
+                    : Array.isArray(payload)
+                        ? payload
+                        : [];
+
+                searchResults.innerHTML = '';
+
+                if (!results.length) {
+                    searchResults.innerHTML = '<p class="meta">No matches found. Try refining your query.</p>';
+                    return;
+                }
+
+                results.forEach((item) => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'result-item';
+
+                    const header = document.createElement('div');
+                    header.className = 'result-header';
+
+                    const name = document.createElement('span');
+                    name.className = 'result-name';
+                    name.textContent = item.name || shortPhone(item.phone_number);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'badge';
+                    badge.textContent = item.is_registered ? 'Registered user' : 'Contact';
+
+                    header.append(name, badge);
+
+                    const meta = document.createElement('div');
+                    meta.className = 'result-meta';
+
+                    const phoneSpan = document.createElement('span');
+                    phoneSpan.textContent = `Phone: ${shortPhone(item.phone_number)}`;
+
+                    const spamSpan = document.createElement('span');
+                    spamSpan.textContent = `Spam reports: ${item.spammed_by_count ?? 0}`;
+
+                    const matchSpan = document.createElement('span');
+                    matchSpan.textContent = `Match score: ${item.match_score ?? '—'}`;
+
+                    meta.append(phoneSpan, spamSpan, matchSpan);
+
+                    wrapper.append(header, meta);
+                    searchResults.appendChild(wrapper);
+                });
+            }
+
             async function refreshInsights() {
                 setMessage('Refreshing insights&hellip;', 'info');
                 try {
@@ -1238,12 +1351,18 @@
                 if (dialog && typeof dialog.showModal === 'function') {
                     dialog.showModal();
                 }
+                if (id === 'search-modal' && searchResults) {
+                    searchResults.innerHTML = '<p class="meta">Results appear here after you search.</p>';
+                }
             }
 
             function closeModal(id) {
                 const dialog = document.getElementById(id);
                 if (dialog && typeof dialog.close === 'function') {
                     dialog.close();
+                }
+                if (id === 'search-modal' && searchResults) {
+                    searchResults.innerHTML = '<p class="meta">Results appear here after you search.</p>';
                 }
             }
 
@@ -1374,12 +1493,18 @@
                     const data = await jsonFetch(`${config.search}?${params.toString()}`);
                     searchConsole.textContent = JSON.stringify(data, null, 2);
                     setMessage(`Search returned ${data?.count ?? 0} result(s).`, 'success');
-                    closeModal('search-modal');
-                    form.reset();
+                    renderSearchResults(data);
                 } catch (error) {
                     console.error(error);
                     searchConsole.textContent = JSON.stringify(error.payload || { error: error.message }, null, 2);
                     setMessage(error.message, 'error');
+                    if (searchResults) {
+                        const errorLine = document.createElement('p');
+                        errorLine.className = 'meta';
+                        errorLine.textContent = error.message || 'Unable to fetch search results.';
+                        searchResults.innerHTML = '';
+                        searchResults.appendChild(errorLine);
+                    }
                 }
             }
 

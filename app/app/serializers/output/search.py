@@ -4,7 +4,7 @@ from app.models.scam import ScamRecord
 
 
 class SearchOutputSerializer(serializers.Serializer):
-    id = serializers.UUIDField(format='hex')
+    id = serializers.UUIDField()
     entity_type = serializers.ChoiceField(choices=('user', 'contact'))
     name = serializers.CharField()
     phone_number = serializers.CharField()

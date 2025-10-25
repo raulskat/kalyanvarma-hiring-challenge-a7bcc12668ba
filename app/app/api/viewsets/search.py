@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections import OrderedDict
 
+from django.db import connection, OperationalError, ProgrammingError
 from django.db.models import Q, Count
+from django.db.models.functions import Greatest
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.pagination import LimitOffsetPagination
@@ -10,6 +12,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
+
+try:
+    from django.contrib.postgres.search import TrigramSimilarity  # type: ignore
+except ImportError:  # pragma: no cover - optional dependency
+    TrigramSimilarity = None
 
 from app.models.contact import Contact
 from app.models.scam import ScamRecord
@@ -39,6 +46,9 @@ class SearchView(APIView):
     PHONE_EXACT_SCORE = 100
     NAME_PREFIX_SCORE = 80
     NAME_CONTAINS_SCORE = 60
+    NAME_FUZZY_THRESHOLD = 0.30
+    NAME_FUZZY_MIN_SCORE = 50
+    NAME_FUZZY_LIMIT = 30
 
     def get(self, request):
         query = (request.query_params.get('q') or '').strip()
@@ -80,51 +90,138 @@ class SearchView(APIView):
 
     def _search_by_name(self, query: str) -> list[dict]:
         results_map: dict[str, dict] = OrderedDict()
+        matched_user_ids: set = set()
+        matched_contact_ids: set = set()
 
         user_starts = list(
             User.objects.filter(
                 Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
-            )
+            ).only('id', 'first_name', 'last_name', 'phone_number')
         )
-        user_contains = list(
-            User.objects.filter(
-                Q(first_name__icontains=query) | Q(last_name__icontains=query)
-            ).exclude(pk__in=[user.pk for user in user_starts])
-        )
-
-        contact_starts = list(
-            Contact.objects.filter(
-                Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
-            )
-        )
-        contact_contains = list(
-            Contact.objects.filter(
-                Q(first_name__icontains=query) | Q(last_name__icontains=query)
-            ).exclude(pk__in=[contact.pk for contact in contact_starts])
-        )
-
         for user in user_starts:
+            matched_user_ids.add(user.pk)
             self._register_result(
                 results_map,
                 self._build_user_result(user, match_score=self.NAME_PREFIX_SCORE),
             )
-        for contact in contact_starts:
-            self._register_result(
-                results_map,
-                self._build_contact_result(contact, match_score=self.NAME_PREFIX_SCORE - 5),
+
+        user_contains = list(
+            User.objects.filter(
+                Q(first_name__icontains=query) | Q(last_name__icontains=query)
             )
+            .exclude(pk__in=matched_user_ids)
+            .only('id', 'first_name', 'last_name', 'phone_number')
+        )
         for user in user_contains:
+            matched_user_ids.add(user.pk)
             self._register_result(
                 results_map,
                 self._build_user_result(user, match_score=self.NAME_CONTAINS_SCORE),
             )
+
+        contact_starts = list(
+            Contact.objects.filter(
+                Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
+            ).only('id', 'first_name', 'last_name', 'phone_number')
+        )
+        for contact in contact_starts:
+            matched_contact_ids.add(contact.pk)
+            self._register_result(
+                results_map,
+                self._build_contact_result(contact, match_score=self.NAME_PREFIX_SCORE - 5),
+            )
+
+        contact_contains = list(
+            Contact.objects.filter(
+                Q(first_name__icontains=query) | Q(last_name__icontains=query)
+            )
+            .exclude(pk__in=matched_contact_ids)
+            .only('id', 'first_name', 'last_name', 'phone_number')
+        )
         for contact in contact_contains:
+            matched_contact_ids.add(contact.pk)
             self._register_result(
                 results_map,
                 self._build_contact_result(contact, match_score=self.NAME_CONTAINS_SCORE - 5),
             )
 
+        self._apply_fuzzy_name_search(
+            query,
+            results_map,
+            matched_user_ids,
+            matched_contact_ids,
+        )
+
         return self._finalize_results(results_map)
+
+    def _apply_fuzzy_name_search(
+        self,
+        query: str,
+        results_map: dict[str, dict],
+        matched_user_ids: set,
+        matched_contact_ids: set,
+    ) -> None:
+        if not self._fuzzy_search_supported():
+            return
+
+        try:
+            user_candidates = list(
+                User.objects.annotate(
+                    similarity=Greatest(
+                        TrigramSimilarity('first_name', query),
+                        TrigramSimilarity('last_name', query),
+                    )
+                )
+                .filter(similarity__gte=self.NAME_FUZZY_THRESHOLD)
+                .exclude(pk__in=matched_user_ids)
+                .order_by('-similarity')
+                .only('id', 'first_name', 'last_name', 'phone_number')[: self.NAME_FUZZY_LIMIT]
+            )
+        except (OperationalError, ProgrammingError):
+            return
+
+        for user in user_candidates:
+            similarity_score = getattr(user, 'similarity', 0.0) or 0.0
+            match_score = max(
+                self.NAME_FUZZY_MIN_SCORE,
+                int(round(similarity_score * 100)),
+            )
+            matched_user_ids.add(user.pk)
+            self._register_result(
+                results_map,
+                self._build_user_result(user, match_score=match_score),
+            )
+
+        try:
+            contact_candidates = list(
+                Contact.objects.annotate(
+                    similarity=Greatest(
+                        TrigramSimilarity('first_name', query),
+                        TrigramSimilarity('last_name', query),
+                    )
+                )
+                .filter(similarity__gte=self.NAME_FUZZY_THRESHOLD)
+                .exclude(pk__in=matched_contact_ids)
+                .order_by('-similarity')
+                .only('id', 'first_name', 'last_name', 'phone_number')[: self.NAME_FUZZY_LIMIT]
+            )
+        except (OperationalError, ProgrammingError):
+            return
+
+        for contact in contact_candidates:
+            similarity_score = getattr(contact, 'similarity', 0.0) or 0.0
+            match_score = max(
+                self.NAME_FUZZY_MIN_SCORE - 5,
+                int(round(similarity_score * 100)),
+            )
+            matched_contact_ids.add(contact.pk)
+            self._register_result(
+                results_map,
+                self._build_contact_result(contact, match_score=match_score),
+            )
+
+    def _fuzzy_search_supported(self) -> bool:
+        return connection.vendor == 'postgresql' and TrigramSimilarity is not None
 
     def _build_user_result(self, user: User, match_score: int) -> dict:
         return {
